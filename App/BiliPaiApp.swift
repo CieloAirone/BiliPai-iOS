@@ -215,12 +215,37 @@ struct SearchView: View {
     @State private var loading = false
     @State private var page = 1
     @State private var end = false
+    @State private var trending: [SearchTrending] = []
+    @State private var trendingError = ""
+    @State private var trendingLoading = false
     @AppStorage("searchHistory") private var historyData = "[]"
     private var history: [String] { if privacy { return [] }; return (try? JSONDecoder().decode([String].self, from: Data(historyData.utf8))) ?? [] }
     var body: some View {
         ScrollView {
             if query.isEmpty {
                 VStack(alignment: .leading, spacing: 20) {
+                    if !trending.isEmpty {
+                        Text("bilibili 热搜").font(.headline)
+                        ForEach(Array(trending.enumerated()), id: \.element.id) { index, item in
+                            Button { text = item.keyword; query = item.keyword } label: {
+                                HStack(spacing: 10) {
+                                    Text(String(index + 1)).font(.subheadline.monospacedDigit()).foregroundStyle(index < 3 ? Color.orange : Color.gray).frame(width: 24, alignment: .leading)
+                                    if !item.icon.isEmpty {
+                                        Cover(url: item.icon).frame(width: 32, height: 32).clipShape(RoundedRectangle(cornerRadius: 6))
+                                    }
+                                    Text(item.displayName).lineLimit(1).foregroundStyle(.primary)
+                                    Spacer(minLength: 0)
+                                }.contentShape(Rectangle())
+                            }.buttonStyle(.plain)
+                        }
+                    } else if trendingLoading {
+                        ProgressView("正在加载热搜")
+                    } else if !trendingError.isEmpty {
+                        HStack {
+                            Text(trendingError).font(.footnote).foregroundStyle(.secondary)
+                            Button("重试") { Task { await loadTrending() } }.font(.footnote)
+                        }
+                    }
                     Text("搜索历史").font(.headline)
                     ForEach(history, id: \.self) { term in Button(term) { text = term; query = term } }
                     if !history.isEmpty { Button("清除历史", role: .destructive) { historyData = "[]" } }
@@ -234,6 +259,16 @@ struct SearchView: View {
         }.navigationTitle("搜索").searchable(text: $text, prompt: "搜索视频")
         .onSubmit(of: .search) { query = text.trimmingCharacters(in: .whitespacesAndNewlines) }
         .task(id: query) { await search(reset: true) }
+        .task { await loadTrending() }
+    }
+    private func loadTrending() async {
+        guard trending.isEmpty, !trendingLoading else { return }
+        trendingLoading = true; trendingError = ""; defer { trendingLoading = false }
+        do {
+            let data = try await BiliAPI.shared.request("/x/web-interface/search/square", ["limit": "10"])
+            try Task.checkCancellation()
+            trending = SearchTrending.parse(data)
+        } catch { if !Task.isCancelled { trendingError = "热搜暂时不可用：" + error.localizedDescription } }
     }
     private func search(reset: Bool) async {
         guard !query.isEmpty else { return }
