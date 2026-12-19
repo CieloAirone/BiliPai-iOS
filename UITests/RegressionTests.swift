@@ -57,7 +57,10 @@ final class RegressionTests:XCTestCase {
         XCTAssertFalse(app.navigationBars["播放器测试"].exists)
         let screenshot = XCTAttachment(screenshot:app.screenshot());screenshot.name = "NativeFullscreenVideo";screenshot.lifetime = .keepAlways;add(screenshot)
         let close = app.buttons.matching(NSPredicate(format:"label CONTAINS[c] 'full' OR label CONTAINS[c] 'done' OR label CONTAINS[c] 'close' OR label CONTAINS[c] 'minimize' OR label CONTAINS '退出全屏' OR label == '完成'")).firstMatch
-        if !close.exists { app.coordinate(withNormalizedOffset:CGVector(dx:0.5,dy:0.5)).tap() }
+        // AVKit hides its controls after a short idle period. A one-shot `exists`
+        // can be true just before they disappear, so wait instead: only tap the
+        // video to reveal the controls when they are really absent.
+        if !close.waitForExistence(timeout:1) { app.coordinate(withNormalizedOffset:CGVector(dx:0.5,dy:0.5)).tap() }
         XCTAssertTrue(close.waitForExistence(timeout:2),app.debugDescription);close.tap()
         XCTAssertTrue(app.staticTexts["媒体仍加载"].waitForExistence(timeout:5))
         let before = Int(frames.label) ?? 0
