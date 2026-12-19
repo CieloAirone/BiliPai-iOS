@@ -84,3 +84,12 @@ Build 8：30 项单元测试、8 项 UI 测试通过；自动全屏退出后视�
 Actions：https://github.com/CieloAirone/BiliPai-iOS/actions/runs/35299607091
 IPA 内版本为 0.1.0 (10)，Release 序号为 12（此前 Release 10/11 未递增包内版本）。IPA 未签名，需自行签名安装。
 SHA256：6f680d2f3fe6f4eb086edab65647d1092b077220831915c182b971da6b82f506
+
+## 2026-12-20 全屏测试竞态修复 + bilibili 热搜
+
+- 修复 `testNativeFullscreenKeepsVideoFramesAndReturnsInline`：AVKit 全屏控制条会自动隐藏，旧测试 `close.exists` 后再次等待会撞上隐藏瞬间。现在一次 `waitForExistence(timeout:1)` 成功就立即 tap；失败才点视频中央唤出控件并再等。
+- 搜索页新增 bilibili 热搜榜：`/x/web-interface/search/square?limit=10` → `data.trending.list`，剔除空白/重复 keyword，规范化 icon URL；点条目直接触发搜索（沿用原有搜索历史逻辑）。
+- 新增 2 项 `SearchTrendingTests` 单元测试。
+- GitHub Actions 验证（fork，`feat/search-hot` @ `0c9705d51f`）：https://github.com/ExpGiftia/BiliPai-iOS/actions/runs/50526843189
+- 结果：40 项单元测试、12 项 UI 测试通过，Release archive 和 unsigned IPA 成功。
+- 热搜公共接口本次请求返回 code 0；未使用真实账号，未做 iPhone 实机视觉验收。本次只补齐搜索页热搜这一项，搜索分类、实时建议等仍未移植。
